@@ -54,6 +54,7 @@ wnk_add_webos_package(
         ICON_COLOR "#e50914"
         EXPECTED_NEEDED "${CMAKE_CURRENT_SOURCE_DIR}/expected-needed.txt"
         EXTRA_DIRS "${WNK_APP_FONT_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/i18n"
+        BUNDLED_LIBS ${WNK_FFMPEG_RUNTIME_LIBS}
         REQUIRED_PERMISSIONS "database.operation" "securitykey.operation")
 
 # Host smoke test: OK, OK, Back twice at the root quits.
