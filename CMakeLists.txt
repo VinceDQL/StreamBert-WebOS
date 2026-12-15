@@ -43,6 +43,14 @@ add_custom_command(TARGET streambert POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${WNK_APP_FONT_DIR}" "$<TARGET_FILE_DIR:streambert>/fonts"
         VERBATIM)
 
+# Bundle FFmpeg runtime libraries explicitly by name
+set(STREAMBERT_BUNDLED_LIBS
+    "${CMAKE_BINARY_DIR}/ffmpeg/lib/libavformat-wnk.so.63"
+    "${CMAKE_BINARY_DIR}/ffmpeg/lib/libavcodec-wnk.so.63"
+    "${CMAKE_BINARY_DIR}/ffmpeg/lib/libavutil-wnk.so.61"
+    "${CMAKE_BINARY_DIR}/ffmpeg/lib/libswresample-wnk.so.7"
+)
+
 wnk_add_webos_package(
         TARGET streambert
         APPID org.streambert.webos
@@ -54,7 +62,7 @@ wnk_add_webos_package(
         ICON_COLOR "#e50914"
         EXPECTED_NEEDED "${CMAKE_CURRENT_SOURCE_DIR}/expected-needed.txt"
         EXTRA_DIRS "${WNK_APP_FONT_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/i18n"
-        BUNDLED_LIBS ${WNK_FFMPEG_RUNTIME_LIBS}
+        BUNDLED_LIBS ${STREAMBERT_BUNDLED_LIBS}
         REQUIRED_PERMISSIONS "database.operation" "securitykey.operation")
 
 # Host smoke test: OK, OK, Back twice at the root quits.
