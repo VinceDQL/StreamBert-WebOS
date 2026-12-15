@@ -4,9 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'streambert-webos/**'
-      - '.github/workflows/main.yml'
 
 permissions:
   contents: read
@@ -18,12 +15,9 @@ env:
 
 jobs:
   build:
-    name: Build ARM64 IPK
+    name: Build webOS IPK
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    defaults:
-      run:
-        working-directory: streambert-webos
 
     steps:
       - name: Checkout repository
@@ -37,7 +31,6 @@ jobs:
           sudo apt-get install -y \
             build-essential cmake ninja-build pkg-config python3 \
             git curl xz-utils bzip2 tar \
-            libsdl2-dev libgles2-mesa-dev libegl1-mesa-dev \
             nasm autoconf automake libtool
 
       - name: Cache webOS NDK
@@ -71,24 +64,27 @@ jobs:
         with:
           path: |
             ~/.cache/wnk
-            streambert-webos/build/webos-release/third_party
-            streambert-webos/build/webos-release/ffmpeg
-          key: wnk-deps-${{ runner.os }}-${{ hashFiles('../webos-native-app-kit/cmake/Ffmpeg.cmake', '../webos-native-app-kit/tools/build-ffmpeg.sh') }}
-        # cache key uses kit files hashed after clone; a plain string fallback is fine for a first run
+            build/webos-release/third_party
+            build/webos-release/ffmpeg
+          key: wnk-deps-${{ runner.os }}-v1
 
-      - name: Build for webOS ARM64 (release, IPK)
+      - name: Build for webOS (release, IPK)
         env:
-          WEBOS_NDK: ${{ github.home }}/webos-ndk/${{ env.NDK_DIR }}
           WNK_KIT_DIR: ${{ env.KIT_DIR }}
         run: |
           chmod +x build.sh
+          export WEBOS_NDK="$HOME/webos-ndk/${NDK_DIR}"
           ./build.sh webos
+
+      - name: List dist output
+        if: always()
+        run: ls -la build/webos-release/dist/ || true
 
       - name: Upload IPK artifact
         uses: actions/upload-artifact@v4
         with:
           name: streambert-webos-ipk
-          path: streambert-webos/build/webos-release/dist/*.ipk
+          path: build/webos-release/dist/*.ipk
           retention-days: 30
 
       - name: Upload build log on failure
@@ -96,6 +92,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: streambert-webos/build/webos-release/**/*.log
+          path: build/webos-release/**/*.log
           retention-days: 7
           if-no-files-found: ignore
