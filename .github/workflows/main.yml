@@ -1,0 +1,101 @@
+name: StreamBert WebOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'streambert-webos/**'
+      - '.github/workflows/main.yml'
+
+permissions:
+  contents: read
+
+env:
+  NDK_TAG: "2026.11-webos"
+  NDK_DIR: arm-webos-linux-gnueabi_sdk-buildroot
+  KIT_REF: main
+
+jobs:
+  build:
+    name: Build ARM64 IPK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: streambert-webos
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config python3 \
+            git curl xz-utils bzip2 tar \
+            libsdl2-dev libgles2-mesa-dev libegl1-mesa-dev \
+            nasm autoconf automake libtool
+
+      - name: Cache webOS NDK
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/webos-ndk
+          key: wnk-ndk-${{ env.NDK_TAG }}
+
+      - name: Download webOS NDK
+        if: steps.ndk-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/webos-ndk
+          cd ~/webos-ndk
+          curl -fsSL -o ndk.tar.gz \
+            "https://github.com/openlgtv/buildroot-nc4/releases/download/${NDK_TAG}/${NDK_DIR}-x86_64.tar.gz"
+          tar -xzf ndk.tar.gz
+          rm ndk.tar.gz
+          cd "$NDK_DIR"
+          # buildroot SDKs must be relocated to their final absolute path before use
+          if [[ -f relocate-sdk.sh ]]; then ./relocate-sdk.sh; fi
+
+      - name: Clone webos-native-app-kit
+        run: |
+          git clone --depth 1 --branch "$KIT_REF" \
+            https://github.com/Native-Webos/webos-native-app-kit.git ../webos-native-app-kit
+          echo "KIT_DIR=$PWD/../webos-native-app-kit" >> "$GITHUB_ENV"
+
+      - name: Cache kit build artifacts (FFmpeg, SDL-webOS)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/wnk
+            streambert-webos/build/webos-release/third_party
+            streambert-webos/build/webos-release/ffmpeg
+          key: wnk-deps-${{ runner.os }}-${{ hashFiles('../webos-native-app-kit/cmake/Ffmpeg.cmake', '../webos-native-app-kit/tools/build-ffmpeg.sh') }}
+        # cache key uses kit files hashed after clone; a plain string fallback is fine for a first run
+
+      - name: Build for webOS ARM64 (release, IPK)
+        env:
+          WEBOS_NDK: ${{ github.home }}/webos-ndk/${{ env.NDK_DIR }}
+          WNK_KIT_DIR: ${{ env.KIT_DIR }}
+        run: |
+          chmod +x build.sh
+          ./build.sh webos
+
+      - name: Upload IPK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: streambert-webos-ipk
+          path: streambert-webos/build/webos-release/dist/*.ipk
+          retention-days: 30
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: streambert-webos/build/webos-release/**/*.log
+          retention-days: 7
+          if-no-files-found: ignore
