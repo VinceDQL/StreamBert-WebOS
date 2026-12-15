@@ -180,12 +180,18 @@ class StreamBertApp : public wnk::app::Delegate {
         // Settings and library load off the main thread; the token gates the setup prompt.
         state_->load_token_async([this](bool have_token) {
             state_->has_token = have_token;
+            // Apply saved theme/accent now that settings are loaded.
+            state_->apply_current_theme();
             if (!have_token) {
                 // SetupScreen on top; saving pops it and Home's rails can then load.
                 state_->nav->push(state_->ctx.ui(),
-                                  std::make_unique<streambert::SetupScreen>(*state_, state_->secrets,
-                                                                            [this](Ui &u) { state_->nav->pop(u); },
-                                                                            [this](Ui &u) { state_->nav->pop(u); }));
+                                  std::make_unique<streambert::SetupScreen>(
+                                      *state_, state_->secrets,
+                                      [this](Ui &u) {
+                                          state_->apply_current_theme();
+                                          state_->nav->pop(u);
+                                      },
+                                      [this](Ui &u) { state_->nav->pop(u); }));
             }
             state_->reload_library_async(nullptr);
         });
@@ -232,6 +238,10 @@ int main(int argc, char **argv) {
     config.worker_threads = 4;              // posters and API requests share the pool (Example C)
     config.image_memory_bytes = 96u << 20;  // poster grids are the app's main memory consumer
     config.texture_bytes = 96u << 20;
+
+    // Font paths relative to app directory (fonts/ copied by wnk_add_webos_package EXTRA_DIRS).
+    config.font_regular = "fonts/AtkinsonHyperlegible-Regular.ttf";
+    config.font_bold = "fonts/AtkinsonHyperlegible-Bold.ttf";
 
     // StreamBert's dark + red defaults (AppConfig::theme before run()).
     streambert::apply_theme(config, 0, 0, nullptr);

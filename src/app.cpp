@@ -170,4 +170,8 @@ void AppState::load_token_async(std::function<void(bool)> done) {
         });
 }
 
+void AppState::apply_current_theme() {
+    apply_theme(app_config, theme_index(settings.theme), accent_index(settings.accent), &border);
+}
+
 }  // namespace streambert

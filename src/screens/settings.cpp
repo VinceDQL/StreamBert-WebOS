@@ -134,7 +134,10 @@ SettingsScreen::SettingsScreen(AppState &state, wnk::ui::Navigator &nav)
 }
 
 void SettingsScreen::save() {
-    state_.save_settings_async({});
+    state_.save_settings_async([this] {
+        state_.apply_current_theme();
+        state_.ctx.ui().toast("Theme applied");
+    });
     WNK_LOGI(kCat, "settings saved");
 }
 
@@ -170,6 +173,7 @@ void SettingsScreen::open_token_dialog(wnk::ui::Ui &ui) {
                 }
                 state_.store_token_async(token, [this](bool ok) {
                     if (ok) {
+                        state_.apply_current_theme();
                         token_row_->set_value("Saved on this TV");
                         state_.ctx.ui().toast("TMDB token saved");
                     } else {
