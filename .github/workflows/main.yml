@@ -74,7 +74,11 @@ jobs:
         run: |
           chmod +x build.sh
           export WEBOS_NDK="$HOME/webos-ndk/${NDK_DIR}"
-          ./build.sh webos
+          # Disable libdovi (requires Rust cross-compile); Profile 7 plays as HDR10
+          cmake --preset webos-release -DWNK_DOVI=OFF
+          cmake --build --preset webos-release -j"$(nproc)"
+          cmake --build --preset webos-release --target wnk-ipks
+          ls -l build/webos-release/dist/
 
       - name: List dist output
         if: always()
